@@ -30,6 +30,14 @@ import (
 // *phase*. Now, where have we seen similar broken anti-patterns before? Right,
 // podman.
 func NewDirectConnection(ctx context.Context) (*sddbus.Conn, error) {
+	return newConnection(ctx, sddbus.NewSystemdConnectionContext)
+}
+
+func NewSystemBusConnection(ctx context.Context) (*sddbus.Conn, error) {
+	return newConnection(ctx, sddbus.NewSystemConnectionContext)
+}
+
+func newConnection(ctx context.Context, f func(ctx context.Context) (*sddbus.Conn, error)) (*sddbus.Conn, error) {
 	// In order to work around the completely botched coreos systemd dbus
 	// connection API, we need a (semi) detached context that carries the values
 	// of the caller's context, but not (automatically) its deadline or
@@ -48,7 +56,7 @@ func NewDirectConnection(ctx context.Context) (*sddbus.Conn, error) {
 	// Establish the D-Bus connection and then "immediately" detach the
 	// cancellation or deadlining of the connection-specific context from the
 	// context passed in by the caller.
-	conn, err := sddbus.NewSystemdConnectionContext(detachedConnCtx)
+	conn, err := f(detachedConnCtx)
 	stopPropagation() // ...we don't care if after func happens to run right now or not.
 	// The connection could not be established so bail out now.
 	if err != nil {

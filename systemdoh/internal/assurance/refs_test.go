@@ -40,10 +40,10 @@ var _ = Describe("systemd unit client references", Ordered, func() {
 
 	It("allows discovering client references", func(ctx context.Context) {
 		By("separately connecting as owner and observer")
-		owner := Successful(systemdoh.NewDirectConnection(ctx))
+		owner := Successful(systemdoh.NewSystemBusConnection(ctx))
 		DeferCleanup(owner.Close)
 
-		observer := Successful(systemdoh.NewDirectConnection(ctx))
+		observer := Successful(systemdoh.NewSystemBusConnection(ctx))
 		DeferCleanup(observer.Close)
 
 		By("creating a transient (empty) slice with a reference")
@@ -57,12 +57,12 @@ var _ = Describe("systemd unit client references", Ordered, func() {
 				{Name: "AddRef", Value: dbus.MakeVariant(true)},
 			},
 			result)).Error().NotTo(HaveOccurred())
-		Eventually(ctx, result).Should(Receive("done"))
+		Eventually(ctx, result).Should(Receive(Equal("done")))
 		DeferCleanup(func(ctx context.Context) {
 			By("removing the assurance test slice")
 			result := make(chan string, 1)
 			Expect(owner.StopUnitContext(ctx, testslicename, "fail", result)).Error().NotTo(HaveOccurred())
-			Eventually(ctx, result).Should(Receive("done"))
+			Eventually(ctx, result).Should(Receive(Equal("done")))
 		})
 
 		By("verifying the slice lists the reference")

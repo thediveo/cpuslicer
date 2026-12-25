@@ -26,10 +26,12 @@
         "ghcr.io/thediveo/devcontainer-features/pinact:0": {}
     },
     "runArgs": [
-        "--pid=host"
+        "--pid=host",
+        "--security-opt=apparmor=unconfined"
     ],
     "mounts": [
-        "type=bind,source=/run/systemd/private,target=/run/systemd/private"
+        "type=bind,source=/run/systemd/private,target=/run/systemd/private",
+        "type=bind,source=/run/dbus/system_bus_socket,target=/run/dbus/system_bus_socket"
     ],
     "remoteEnv": {
         "GOPATH": "/home/vscode/go",
