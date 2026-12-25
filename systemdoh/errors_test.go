@@ -18,7 +18,7 @@ import (
 	"errors"
 	"fmt"
 
-	godbus "github.com/godbus/dbus/v5"
+	"github.com/godbus/dbus/v5"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -35,14 +35,14 @@ var _ = Describe("testing dbus errors", Ordered, func() {
 	When("the error is a D-Bus error", func() {
 
 		It("returns true when the error name is UnitExists", func() {
-			err := godbus.Error{
+			err := dbus.Error{
 				Name: unitExistsError,
 			}
 			Expect(IsUnitExists(err)).To(BeTrue())
 		})
 
 		It("returns false when the error name is different", func() {
-			err := godbus.Error{
+			err := dbus.Error{
 				Name: "org.freedesktop.systemd1.FooBar",
 			}
 			Expect(IsUnitExists(err)).To(BeFalse())
@@ -53,14 +53,14 @@ var _ = Describe("testing dbus errors", Ordered, func() {
 	When("the error is wrapped", func() {
 
 		It("returns true when a wrapped D-Bus error is UnitExists", func() {
-			err := fmt.Errorf("operation failed: %w", godbus.Error{
+			err := fmt.Errorf("operation failed: %w", dbus.Error{
 				Name: unitExistsError,
 			})
 			Expect(IsUnitExists(err)).To(BeTrue())
 		})
 
 		It("returns false when a wrapped D-Bus error has a different name", func() {
-			err := fmt.Errorf("operation failed: %w", godbus.Error{
+			err := fmt.Errorf("operation failed: %w", dbus.Error{
 				Name: "org.freedesktop.systemd1.NoSuchUnit",
 			})
 			Expect(IsUnitExists(err)).To(BeFalse())

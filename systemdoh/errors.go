@@ -17,7 +17,7 @@ package systemdoh
 import (
 	"errors"
 
-	godbus "github.com/godbus/dbus/v5"
+	"github.com/godbus/dbus/v5"
 )
 
 // IsUnitExists returns true if the passed error is
@@ -29,6 +29,6 @@ func IsUnitExists(err error) bool {
 // isDbusErrorWithName returns true if the passed error is a dbus error with the
 // specified name.
 func isDbusErrorWithName(err error, name string) bool {
-	var dberr godbus.Error
+	var dberr dbus.Error
 	return errors.As(err, &dberr) && dberr.Name == name
 }
