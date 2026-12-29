@@ -26,8 +26,13 @@
         "ghcr.io/thediveo/devcontainer-features/pinact:0": {}
     },
     "runArgs": [
-        "--pid=host",
-        "--security-opt=apparmor=unconfined"
+        "--pid=host"
+    ],
+    "securityOpt": [
+        // while crapparmor doesn't interfere with systemd's private API
+        // endpoint (what?!) it does so with the system dbus. Pure security
+        // theater.
+        "apparmor=unconfined"
     ],
     "mounts": [
         "type=bind,source=/run/systemd/private,target=/run/systemd/private",

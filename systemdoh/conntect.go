@@ -16,8 +16,13 @@ package systemdoh
 
 import (
 	"context"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
 
 	sddbus "github.com/coreos/go-systemd/v22/dbus"
+	"github.com/godbus/dbus/v5"
 )
 
 // NewDirectConnection establishes a private, direct connection with systemd.
@@ -69,6 +74,64 @@ func newConnection(ctx context.Context, f func(ctx context.Context) (*sddbus.Con
 	if err := ctx.Err(); err != nil {
 		cancel()
 		conn.Close()
+		return nil, err
+	}
+	return conn, nil
+}
+
+type Conn struct {
+	*sddbus.Conn
+	ClientIDs []string
+}
+
+func newSystemConnectionContext(ctx context.Context) (*Conn, error) {
+	// note: NewConnection calls thed supplied dial function potentially
+	// multiple times, such as for the doing systemd API calls, and a separate
+	// connection for handling subscriptions and signals.
+	var ids []string
+	conn, err := sddbus.NewConnection(func() (*dbus.Conn, error) {
+		conn, err := dbusAuthHelloConnection(ctx, dbus.SystemBusPrivate)
+		if err != nil {
+			return nil, err
+		}
+		names := conn.Names()
+		if idx := slices.IndexFunc(names, func(name string) bool {
+			return strings.HasPrefix(name, ":")
+		}); idx >= 0 {
+			ids = append(ids, names[idx])
+		}
+		return conn, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &Conn{
+		Conn:      conn,
+		ClientIDs: ids,
+	}, nil
+}
+
+func dbusAuthHelloConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
+	conn, err := dbusAuthConnection(ctx, createBus)
+	if err != nil {
+		return nil, err
+	}
+	if err = conn.Hello(); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	return conn, nil
+}
+
+func dbusAuthConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
+	conn, err := createBus(dbus.WithContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	methods := []dbus.Auth{dbus.AuthExternal(strconv.Itoa(os.Getuid()))}
+	err = conn.Auth(methods)
+	if err != nil {
+		_ = conn.Close()
 		return nil, err
 	}
 	return conn, nil
