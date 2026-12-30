@@ -38,10 +38,28 @@ func NewDirectConnection(ctx context.Context) (*Conn, error) {
 	return newConnection(ctx, newSystemdConnectionContext)
 }
 
+// NewDirectConnection establishes a private, direct connection with systemd.
+// This can be used for communicating with systemd without a dbus daemon.
+// Callers should call Close() when done with the connection.
+//
+// In contrast to [sddbus.NewSystemConnectionContext] this function does not
+// suffer from breaking Go's context contract and thus does not tie the complete
+// connection *lifetime* to a context purely intended for the connecting
+// *phase*. Now, where have we seen similar broken anti-patterns before? Right,
+// podman.
 func NewSystemBusConnection(ctx context.Context) (*Conn, error) {
 	return newConnection(ctx, newSystemConnectionContext)
 }
 
+// newConnection creates a new dbus systemd connection while ensuring that the
+// passed context only applies to the connection establishment phase but not
+// thereafter.
+//
+// In contrast to [sddbus.NewSystemConnectionContext] this function does not
+// suffer from breaking Go's context contract and thus does not tie the complete
+// connection *lifetime* to a context purely intended for the connecting
+// *phase*. Now, where have we seen similar broken anti-patterns before? Right,
+// podman.
 func newConnection(ctx context.Context, newConn func(ctx context.Context) (*Conn, error)) (*Conn, error) {
 	// In order to work around the completely botched coreos systemd dbus
 	// connection API, we need a (semi) detached context that carries the values

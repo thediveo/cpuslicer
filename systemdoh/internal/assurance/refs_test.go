@@ -43,7 +43,7 @@ var _ = Describe("systemd unit client references", Ordered, func() {
 		owner := Successful(systemdoh.NewSystemBusConnection(ctx))
 		DeferCleanup(owner.Close)
 
-		observer := Successful(systemdoh.NewSystemBusConnection(ctx))
+		observer := Successful(systemdoh.NewDirectConnection(ctx))
 		DeferCleanup(observer.Close)
 
 		By("creating a transient (empty) slice with a reference")
@@ -67,7 +67,7 @@ var _ = Describe("systemd unit client references", Ordered, func() {
 
 		By("verifying the slice lists the reference")
 		refsprop := Successful(observer.GetUnitPropertyContext(ctx, testslicename, "Refs"))
-		Expect(refsprop.Value.Value()).To(Equal("foo"))
+		Expect(owner.ClientIDs).To(ContainElements(refsprop.Value.Value()))
 	})
 
 })
