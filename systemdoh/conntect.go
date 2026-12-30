@@ -84,13 +84,31 @@ type Conn struct {
 	ClientIDs []string
 }
 
+func newSystemdConnectionContext(ctx context.Context) (*Conn, error) {
+	// Note: NewConnection may invoke the supplied dial function multiple
+	// times: once for API calls and separately for subscriptions/signals.
+	conn, err := sddbus.NewConnection(func() (*dbus.Conn, error) {
+		return newDbusAuthConnection(ctx, func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
+			return dbus.Dial("unix:path=/run/systemd/private", opts...)
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &Conn{
+		Conn: conn,
+	}, nil
+}
+
 func newSystemConnectionContext(ctx context.Context) (*Conn, error) {
 	// note: NewConnection calls thed supplied dial function potentially
 	// multiple times, such as for the doing systemd API calls, and a separate
 	// connection for handling subscriptions and signals.
 	var ids []string
 	conn, err := sddbus.NewConnection(func() (*dbus.Conn, error) {
-		conn, err := dbusAuthHelloConnection(ctx, dbus.SystemBusPrivate)
+		// newDbusAuthHelloConnection
+		conn, err := newDbusAuthHelloConnection(ctx, dbus.SystemBusPrivate)
 		if err != nil {
 			return nil, err
 		}
@@ -111,8 +129,11 @@ func newSystemConnectionContext(ctx context.Context) (*Conn, error) {
 	}, nil
 }
 
-func dbusAuthHelloConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
-	conn, err := dbusAuthConnection(ctx, createBus)
+// newDbusAuthConnection dials a bus and authenticates with the "EXTERNAL"
+// method and the process's uid, then does a Hello (which must not be done in
+// the private systemd API).
+func newDbusAuthHelloConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
+	conn, err := newDbusAuthConnection(ctx, createBus)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +144,9 @@ func dbusAuthHelloConnection(ctx context.Context, createBus func(opts ...dbus.Co
 	return conn, nil
 }
 
-func dbusAuthConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
+// newDbusAuthConnection dials a bus and authenticates with the "EXTERNAL"
+// method and the process's uid.
+func newDbusAuthConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
 	conn, err := createBus(dbus.WithContext(ctx))
 	if err != nil {
 		return nil, err

@@ -18,10 +18,12 @@
 		"go.testFlags": [
 			"-v",
 			"-race",
-			"--",
-			"-ginkgo.v",
+			"-exec=sudo",
 			"-ginkgo.no-color"
 		],
+		"go.coverOnTestPackage": true,
+		"go.coverOnSingleTest": true,
+		"go.coverOnSingleTestFile": true,
 		"gopls": {
 			"ui.semanticTokens": true,
 			// https://github.com/golang/vscode-go/blob/master/docs/settings.md#uidiagnosticanalyses

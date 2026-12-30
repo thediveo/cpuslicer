@@ -15,9 +15,18 @@
 package systemdoh
 
 import (
+	"bufio"
 	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
 	"os"
 	"time"
+
+	"github.com/godbus/dbus/v5"
+	"github.com/thediveo/testily/concur"
+	"github.com/thediveo/testily/nothing"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -32,31 +41,213 @@ var _ = Describe("creating direct systemd connections, the correct way", Ordered
 		}
 	})
 
-	It("establishes a connection that cannot be cancelled afterwards", func(ctx context.Context) {
-		connectonlyctx, cancel := context.WithCancel(ctx)
-		defer cancel()
+	When("creating connections with a context", func() {
 
-		conn := Successful(NewDirectConnection(connectonlyctx))
-		Expect(conn).NotTo(BeNil())
-		DeferCleanup(conn.Close)
+		It("establishes a connection that cannot be cancelled afterwards", func(ctx context.Context) {
+			connectonlyctx, cancel := context.WithCancel(ctx)
+			defer cancel()
 
-		cancel()
-		units := Successful(conn.ListUnitsContext(ctx))
-		Expect(units).NotTo(BeEmpty())
+			conn := Successful(NewDirectConnection(connectonlyctx))
+			Expect(conn).NotTo(BeNil())
+			DeferCleanup(conn.Close)
+
+			cancel()
+			units := Successful(conn.ListUnitsContext(ctx))
+			Expect(units).NotTo(BeEmpty())
+		})
+
+		It("should reject a cancelled context", func(ctx context.Context) {
+			connectonlyctx, cancel := context.WithCancel(ctx)
+			cancel()
+
+			Expect(NewDirectConnection(connectonlyctx)).Error().To(HaveOccurred())
+		})
+
+		It("should reject an expired context", func(ctx context.Context) {
+			connectonlyctx, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
+			defer cancel()
+
+			Expect(NewDirectConnection(connectonlyctx)).Error().To(HaveOccurred())
+		})
+
 	})
 
-	It("should reject a cancelled context", func(ctx context.Context) {
-		connectonlyctx, cancel := context.WithCancel(ctx)
-		cancel()
+	When("creating identifiable connections", func() {
 
-		Expect(NewDirectConnection(connectonlyctx)).Error().To(HaveOccurred())
-	})
+		Context("systemd private API", func() {
 
-	It("should reject an expired context", func(ctx context.Context) {
-		connectonlyctx, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
-		defer cancel()
+			It("it has no identities on the private systemd API endpoint", func(ctx context.Context) {
+				conn := Successful(newSystemdConnectionContext(ctx))
+				DeferCleanup(conn.Close)
+				Expect(conn.ClientIDs).To(BeEmpty())
+			})
 
-		Expect(NewDirectConnection(connectonlyctx)).Error().To(HaveOccurred())
+			It("returns the dial error", func(ctx context.Context) {
+				expectedErr := errors.New("dial failed")
+
+				Expect(newDbusAuthConnection(ctx,
+					func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
+						return nil, expectedErr
+					},
+				)).Error().To(MatchError(expectedErr))
+			})
+
+			It("closes the connection when authentication fails", func(ctx context.Context) {
+				client, server := net.Pipe()
+				tracked := &trackedConn{
+					Conn:   client,
+					closed: make(chan struct{}),
+				}
+				conn := Successful(dbus.NewConn(tracked))
+				DeferCleanup(conn.Close)
+				DeferCleanup(server.Close)
+
+				serverResult := concur.PassWhenGone(func() error {
+					reader := bufio.NewReader(server)
+
+					// Initial NUL byte.
+					initial, err := reader.ReadByte()
+					if err != nil {
+						return err
+					}
+					if initial != 0 {
+						return fmt.Errorf("expected NUL byte, got %d", initial)
+					}
+
+					// Initial AUTH command.
+					auth, err := reader.ReadString('\n')
+					if err != nil {
+						return err
+					}
+					if auth != "AUTH\r\n" {
+						return fmt.Errorf("expected AUTH, got %q", auth)
+					}
+
+					// Advertise EXTERNAL as an available mechanism.
+					if _, err := io.WriteString(server, "REJECTED EXTERNAL\r\n"); err != nil {
+						return err
+					}
+
+					// godbus sends AUTH EXTERNAL without an initial response.
+					auth, err = reader.ReadString('\n')
+					if err != nil {
+						return err
+					}
+					if auth != "AUTH EXTERNAL\r\n" {
+						return fmt.Errorf("expected AUTH EXTERNAL, got %q", auth)
+					}
+
+					// Reject authentication.
+					_, err = io.WriteString(server, "REJECTED EXTERNAL\r\n")
+					return err
+				})
+
+				Expect(newDbusAuthConnection(ctx,
+					func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
+						return conn, nil
+					},
+				)).Error().To(HaveOccurred())
+				Eventually(tracked.closed).Should(BeClosed())
+				Eventually(serverResult).Should(Receive(BeNil()))
+			})
+
+		})
+
+		Context("system bus", func() {
+
+			It("it has two identities on the system bus", func(ctx context.Context) {
+				conn := Successful(newSystemConnectionContext(ctx))
+				DeferCleanup(conn.Close)
+				Expect(conn.ClientIDs).To(HaveLen(2))
+				Expect(conn.ClientIDs).To(HaveEach(MatchRegexp(`^:[0-9]+\.[0-9]+$`)))
+			})
+
+			It("returns the dial error", func(ctx context.Context) {
+				expectedErr := errors.New("dial failed")
+
+				Expect(newDbusAuthHelloConnection(ctx,
+					func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
+						return nil, expectedErr
+					},
+				)).Error().To(MatchError(expectedErr))
+			})
+
+			It("closes the connection when authentication fails", func(ctx context.Context) {
+				client, server := net.Pipe()
+				tracked := &trackedConn{
+					Conn:   client,
+					closed: make(chan struct{}),
+				}
+				conn := Successful(dbus.NewConn(tracked))
+				DeferCleanup(conn.Close)
+				DeferCleanup(server.Close)
+
+				serverResult := concur.PassWhenGone(func() error {
+					reader := bufio.NewReader(server)
+
+					// Initial NUL byte.
+					initial, err := reader.ReadByte()
+					if err != nil {
+						return err
+					}
+					if initial != 0 {
+						return fmt.Errorf("expected NUL byte, got %d", initial)
+					}
+
+					// Initial AUTH command.
+					auth, err := reader.ReadString('\n')
+					if err != nil {
+						return err
+					}
+					if auth != "AUTH\r\n" {
+						return fmt.Errorf("expected AUTH, got %q", auth)
+					}
+
+					// Advertise EXTERNAL as an available mechanism.
+					if _, err := io.WriteString(server, "REJECTED EXTERNAL\r\n"); err != nil {
+						return err
+					}
+
+					// godbus sends AUTH EXTERNAL without an initial response.
+					auth, err = reader.ReadString('\n')
+					if err != nil {
+						return err
+					}
+					if auth != "AUTH EXTERNAL\r\n" {
+						return fmt.Errorf("expected AUTH EXTERNAL, got %q", auth)
+					}
+
+					// Reject authentication.
+					_, err = io.WriteString(server, "REJECTED EXTERNAL\r\n")
+					return err
+				})
+
+				Expect(newDbusAuthHelloConnection(ctx,
+					func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
+						return conn, nil
+					},
+				)).Error().To(HaveOccurred())
+				Eventually(tracked.closed).Should(BeClosed())
+				Eventually(serverResult).Should(Receive(BeNil()))
+			})
+
+		})
+
 	})
 
 })
+
+// trackedConn reports if its wrapped connection has been closed.
+type trackedConn struct {
+	net.Conn
+	closed chan nothing.Nothing
+}
+
+func (c *trackedConn) Close() error {
+	select {
+	case <-c.closed:
+	default:
+		close(c.closed)
+	}
+	return c.Conn.Close()
+}
