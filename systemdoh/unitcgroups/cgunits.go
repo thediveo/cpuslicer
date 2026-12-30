@@ -19,7 +19,7 @@ import (
 	"iter"
 	"strings"
 
-	sddbus "github.com/coreos/go-systemd/v22/dbus"
+	"github.com/thediveo/cpuslicer/systemdoh"
 )
 
 // IsSlice returns true if the unit name indicates a slice unit.
@@ -59,13 +59,13 @@ const (
 // All returns an iterator over all names of cgroup-related systemd units of
 // types slice, service, and scope. It silently ignores errors, not yielding any
 // unit names.
-func All(ctx context.Context, sdconn *sddbus.Conn) iter.Seq[string] {
+func All(ctx context.Context, sdconn *systemdoh.Conn) iter.Seq[string] {
 	return OfType(ctx, sdconn, SliceType|ServiceType|ScopeType)
 }
 
 // OfType returns an iterator over all names of cgroup-related systemd units of
 // the specified type(s).
-func OfType(ctx context.Context, sdconn *sddbus.Conn, types UnitType) iter.Seq[string] {
+func OfType(ctx context.Context, sdconn *systemdoh.Conn, types UnitType) iter.Seq[string] {
 	patterns := make([]string, 0, 3)
 	if types&SliceType != 0 {
 		patterns = append(patterns, "*.slice")
@@ -94,16 +94,16 @@ type Hierarchy map[string][]string
 
 // GetHierarchy returns the hierarchy of slice units as well as their scope and
 // service units leafs.
-func GetHierarchy(ctx context.Context, sdconn *sddbus.Conn) Hierarchy {
+func GetHierarchy(ctx context.Context, sdconn *systemdoh.Conn) Hierarchy {
 	return getHierarchy(ctx, sdconn, true)
 }
 
 // GetSlicesHierarchy returns the hierarchy of slice units.
-func GetSlicesHierarchy(ctx context.Context, sdconn *sddbus.Conn) Hierarchy {
+func GetSlicesHierarchy(ctx context.Context, sdconn *systemdoh.Conn) Hierarchy {
 	return getHierarchy(ctx, sdconn, false)
 }
 
-func getHierarchy(ctx context.Context, sdconn *sddbus.Conn, leaves bool) Hierarchy {
+func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hierarchy {
 	types := SliceType
 	if leaves {
 		types |= ScopeType | ServiceType

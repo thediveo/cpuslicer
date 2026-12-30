@@ -37,7 +37,7 @@ const (
 // Note: when initially creating this slice it has neither processes nor threads
 // and thus is considered “inactive (dead)” by systemd. There thus won't be the
 // corresponding cgroup at this time, so be patient.
-func EnsureTempGroupSlice(ctx context.Context, sdconn *sddbus.Conn) error {
+func EnsureTempGroupSlice(ctx context.Context, sdconn *systemdoh.Conn) error {
 	slicename := TempGroupSliceName + ".slice"
 	jobch := make(chan string, 1)
 	_, err := sdconn.StartTransientUnitContext(ctx,
@@ -66,7 +66,7 @@ func EnsureTempGroupSlice(ctx context.Context, sdconn *sddbus.Conn) error {
 	}
 }
 
-func CreateTempSlice(ctx context.Context, sdconn *sddbus.Conn, name string) (unitname string, cleanup func(context.Context), err error) {
+func CreateTempSlice(ctx context.Context, sdconn *systemdoh.Conn, name string) (unitname string, cleanup func(context.Context), err error) {
 	slicename := systemdoh.Join(
 		TempGroupSliceName,
 		fmt.Sprintf("%s-%s-%d.slice", TempSlicePrefix, name, os.Getpid()))
