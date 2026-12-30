@@ -38,7 +38,7 @@ func NewDirectConnection(ctx context.Context) (*Conn, error) {
 	return newConnection(ctx, newSystemdConnectionContext)
 }
 
-// NewDirectConnection establishes a private, direct connection with systemd.
+// NewSystemBusConnection establishes a private, direct connection with systemd.
 // This can be used for communicating with systemd without a dbus daemon.
 // Callers should call Close() when done with the connection.
 //
