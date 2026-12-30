@@ -25,6 +25,13 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
+// Conn wraps a systemd dbus connection, additionally providing access to the
+// dbus client names, if any.
+type Conn struct {
+	*sddbus.Conn
+	ClientIDs []string
+}
+
 // NewDirectConnection establishes a private, direct connection with systemd.
 // This can be used for communicating with systemd without a dbus daemon.
 // Callers should call Close() when done with the connection.
@@ -95,13 +102,6 @@ func newConnection(ctx context.Context, newConn func(ctx context.Context) (*Conn
 		return nil, err
 	}
 	return conn, nil
-}
-
-// Conn wraps a systemd dbus connection, additionally providing access to the
-// dbus client names, if any.
-type Conn struct {
-	*sddbus.Conn
-	ClientIDs []string
 }
 
 // newSystemdConnectionContext establishes authenticated connections directly to

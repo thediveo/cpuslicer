@@ -12,12 +12,13 @@
 // License for the specific language governing permissions and limitations
 // under the License.
 
-package assurance
+package assertpid1
 
 import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	sddbus "github.com/coreos/go-systemd/v22/dbus"
 	"github.com/coreos/go-systemd/v22/unit"
@@ -27,6 +28,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	. "github.com/onsi/gomega/gleak"
+	. "github.com/thediveo/fdooze"
 	. "github.com/thediveo/success"
 )
 
@@ -38,7 +41,17 @@ var _ = Describe("systemd unit client references", Ordered, func() {
 		}
 	})
 
-	It("allows discovering client references", func(ctx context.Context) {
+	BeforeEach(func() {
+		goodgos := Goroutines()
+		goodfds := Filedescriptors()
+		DeferCleanup(func() {
+			Eventually(Goroutines).Within(2 * time.Second).ProbeEvery(100 * time.Millisecond).
+				ShouldNot(HaveLeaked(goodgos))
+			Expect(Filedescriptors()).NotTo(HaveLeakedFds(goodfds))
+		})
+	})
+
+	It("discovers client references", func(ctx context.Context) {
 		By("separately connecting as owner and observer")
 		owner := Successful(systemdoh.NewSystemBusConnection(ctx))
 		DeferCleanup(owner.Close)
@@ -65,9 +78,12 @@ var _ = Describe("systemd unit client references", Ordered, func() {
 			Eventually(ctx, result).Should(Receive(Equal("done")))
 		})
 
-		By("verifying the slice lists the reference")
-		refsprop := Successful(observer.GetUnitPropertyContext(ctx, testslicename, "Refs"))
-		Expect(owner.ClientIDs).To(ContainElements(refsprop.Value.Value()))
+		By("verifying that one of the client IDs matches the one reference")
+		refs := AssignableTo[[]string](
+			Successful(observer.GetUnitPropertyContext(ctx, testslicename, "Refs")).
+				Value.Value())
+		Expect(refs).To(HaveLen(1))
+		Expect(owner.ClientIDs).To(ContainElement(refs[0]))
 	})
 
 })

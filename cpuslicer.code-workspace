@@ -5,9 +5,9 @@
 		}
 	],
 	"settings": {
-		"go.lintTool": "golangci-lint-v2",
+		"go.lintTool": "golangci-lint",
 		"go.alternateTools": {
-			"customFormatter": "golangci-lint-v2"
+			"customFormatter": "golangci-lint"
 		},
 		"go.formatTool": "custom",
 		"go.formatFlags": [
@@ -24,6 +24,7 @@
 		"go.coverOnTestPackage": true,
 		"go.coverOnSingleTest": true,
 		"go.coverOnSingleTestFile": true,
+		"go.disableConcurrentTests": true,
 		"gopls": {
 			"ui.semanticTokens": true,
 			// https://github.com/golang/vscode-go/blob/master/docs/settings.md#uidiagnosticanalyses

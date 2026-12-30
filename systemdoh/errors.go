@@ -23,12 +23,12 @@ import (
 // IsUnitExists returns true if the passed error is
 // “org.freedesktop.systemd1.UnitExists”.
 func IsUnitExists(err error) bool {
-	return isDbusErrorWithName(err, "org.freedesktop.systemd1.UnitExists")
+	return IsDbusErrorWithName(err, "org.freedesktop.systemd1.UnitExists")
 }
 
-// isDbusErrorWithName returns true if the passed error is a dbus error with the
+// IsDbusErrorWithName returns true if the passed error is a dbus error with the
 // specified name.
-func isDbusErrorWithName(err error, name string) bool {
+func IsDbusErrorWithName(err error, name string) bool {
 	var dberr dbus.Error
 	return errors.As(err, &dberr) && dberr.Name == name
 }
