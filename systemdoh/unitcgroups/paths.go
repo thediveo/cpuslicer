@@ -12,7 +12,7 @@
 // License for the specific language governing permissions and limitations
 // under the License.
 
-package systemdoh
+package unitcgroups
 
 import (
 	"strings"
@@ -21,6 +21,9 @@ import (
 	"github.com/thediveo/nonstd/xslices"
 )
 
-func Join(names ...string) string {
-	return strings.Join(xslices.Map(names, func(s string) string { return unit.UnitNameEscape(s) }), "-")
+func EscapedJoin(names ...string) string {
+	return strings.Join(
+		xslices.Map(names,
+			func(s string) string { return unit.UnitNameEscape(s) }),
+		"-")
 }
