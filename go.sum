@@ -60,6 +60,7 @@ github.com/thediveo/faf v0.3.0/go.mod h1:99JAeQhqrbvfpT2sd4dODymYce8GpELdwJgEbyP
 github.com/thediveo/fdooze v0.3.2 h1:tBaK/7U1G8wTNwdIe0qH+V7HUJHRsTBtCKnxwH+rF1E=
 github.com/thediveo/fdooze v0.3.2/go.mod h1:Ny0KY0ig+XGYeHdIHz3JelZCtJlnA5fAyOuhiZH1hzY=
 github.com/thediveo/fdooze v0.3.4 h1:wU4Rveqf6O983VFpHREEpj7vLt4CfWeqOA0rWCSTmTc=
+github.com/thediveo/fdooze v0.3.4/go.mod h1:WbOa/ZULYCsioqzkn8gU64N2StsCEPFWor7wQ8NRRHI=
 github.com/thediveo/nonstd v0.22.0 h1:GvfK6u8KfFNO2v4kJhMOpDDQyGFOPJaYBf9+/JJrazg=
 github.com/thediveo/nonstd v0.22.0/go.mod h1:M5x39UdiL2jLRHV7g3bkDGrX3UYyl/K9X3foc0ZE3EA=
 github.com/thediveo/success v1.4.0 h1:EDaiehuh8s+KBqPJm0JesBIUsDfu3aBiB4jsqoc2Nr4=

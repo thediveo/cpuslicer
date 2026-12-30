@@ -34,15 +34,15 @@ import (
 // connection *lifetime* to a context purely intended for the connecting
 // *phase*. Now, where have we seen similar broken anti-patterns before? Right,
 // podman.
-func NewDirectConnection(ctx context.Context) (*sddbus.Conn, error) {
-	return newConnection(ctx, sddbus.NewSystemdConnectionContext)
+func NewDirectConnection(ctx context.Context) (*Conn, error) {
+	return newConnection(ctx, newSystemdConnectionContext)
 }
 
-func NewSystemBusConnection(ctx context.Context) (*sddbus.Conn, error) {
-	return newConnection(ctx, sddbus.NewSystemConnectionContext)
+func NewSystemBusConnection(ctx context.Context) (*Conn, error) {
+	return newConnection(ctx, newSystemConnectionContext)
 }
 
-func newConnection(ctx context.Context, f func(ctx context.Context) (*sddbus.Conn, error)) (*sddbus.Conn, error) {
+func newConnection(ctx context.Context, newConn func(ctx context.Context) (*Conn, error)) (*Conn, error) {
 	// In order to work around the completely botched coreos systemd dbus
 	// connection API, we need a (semi) detached context that carries the values
 	// of the caller's context, but not (automatically) its deadline or
@@ -61,7 +61,7 @@ func newConnection(ctx context.Context, f func(ctx context.Context) (*sddbus.Con
 	// Establish the D-Bus connection and then "immediately" detach the
 	// cancellation or deadlining of the connection-specific context from the
 	// context passed in by the caller.
-	conn, err := f(detachedConnCtx)
+	conn, err := newConn(detachedConnCtx)
 	stopPropagation() // ...we don't care if after func happens to run right now or not.
 	// The connection could not be established so bail out now.
 	if err != nil {
@@ -79,11 +79,17 @@ func newConnection(ctx context.Context, f func(ctx context.Context) (*sddbus.Con
 	return conn, nil
 }
 
+// Conn wraps a systemd dbus connection, additionally providing access to the
+// dbus client names, if any.
 type Conn struct {
 	*sddbus.Conn
 	ClientIDs []string
 }
 
+// newSystemdConnectionContext establishes authenticated connections directly to
+// systemd's private dbus endpoint using the EXTERNAL authentication mechanism.
+// It returns a connection suitable for systemd API calls, subscriptions, and
+// signal handling.
 func newSystemdConnectionContext(ctx context.Context) (*Conn, error) {
 	// Note: NewConnection may invoke the supplied dial function multiple
 	// times: once for API calls and separately for subscriptions/signals.
@@ -101,6 +107,10 @@ func newSystemdConnectionContext(ctx context.Context) (*Conn, error) {
 	}, nil
 }
 
+// newSystemConnectionContext establishes authenticated connections to the
+// system dbus using the EXTERNAL authentication mechanism and performs the
+// Hello handshake. It also records the unique dbus client names assigned to the
+// connections, allowing them to be identified by the bus.
 func newSystemConnectionContext(ctx context.Context) (*Conn, error) {
 	// note: NewConnection calls thed supplied dial function potentially
 	// multiple times, such as for the doing systemd API calls, and a separate
@@ -130,8 +140,9 @@ func newSystemConnectionContext(ctx context.Context) (*Conn, error) {
 }
 
 // newDbusAuthConnection dials a bus and authenticates with the "EXTERNAL"
-// method and the process's uid, then does a Hello (which must not be done in
-// the private systemd API).
+// method and the process's uid, then additionlly does a Hello (which populates
+// the names of the connection). For talking to systemd's private API endpoint,
+// you must use newDbusAuthConnection (sans the Hello) instead.
 func newDbusAuthHelloConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
 	conn, err := newDbusAuthConnection(ctx, createBus)
 	if err != nil {

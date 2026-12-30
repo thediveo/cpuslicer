@@ -18,6 +18,7 @@ require (
 	github.com/go-task/slim-sprig/v3 v3.0.0 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/pprof v0.0.0-20261226191747-6a9d7e0fa8d5 // indirect
+	github.com/thediveo/fdooze v0.3.4
 	github.com/thediveo/nonstd v0.22.0
 	github.com/thediveo/success v1.4.0
 	github.com/thediveo/testily v0.11.0

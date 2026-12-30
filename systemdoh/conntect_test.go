@@ -26,10 +26,11 @@ import (
 
 	"github.com/godbus/dbus/v5"
 	"github.com/thediveo/testily/concur"
-	"github.com/thediveo/testily/nothing"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	. "github.com/onsi/gomega/gleak"
+	. "github.com/thediveo/fdooze"
 	. "github.com/thediveo/success"
 )
 
@@ -39,6 +40,16 @@ var _ = Describe("creating direct systemd connections, the correct way", Ordered
 		if os.Getuid() != 0 {
 			Skip("needs root")
 		}
+	})
+
+	BeforeEach(func() {
+		goodgos := Goroutines()
+		goodfds := Filedescriptors()
+		DeferCleanup(func() {
+			Eventually(Goroutines).Within(2 * time.Second).ProbeEvery(100 * time.Millisecond).
+				ShouldNot(HaveLeaked(goodgos))
+			Expect(Filedescriptors()).NotTo(HaveLeakedFds(goodfds))
+		})
 	})
 
 	When("creating connections with a context", func() {
@@ -94,10 +105,7 @@ var _ = Describe("creating direct systemd connections, the correct way", Ordered
 
 			It("closes the connection when authentication fails", func(ctx context.Context) {
 				client, server := net.Pipe()
-				tracked := &trackedConn{
-					Conn:   client,
-					closed: make(chan struct{}),
-				}
+				tracked := newTrackedConn(client)
 				conn := Successful(dbus.NewConn(tracked))
 				DeferCleanup(conn.Close)
 				DeferCleanup(server.Close)
@@ -147,7 +155,7 @@ var _ = Describe("creating direct systemd connections, the correct way", Ordered
 						return conn, nil
 					},
 				)).Error().To(HaveOccurred())
-				Eventually(tracked.closed).Should(BeClosed())
+				Eventually(tracked.Closed()).Should(BeClosed())
 				Eventually(serverResult).Should(Receive(BeNil()))
 			})
 
@@ -174,10 +182,7 @@ var _ = Describe("creating direct systemd connections, the correct way", Ordered
 
 			It("closes the connection when authentication fails", func(ctx context.Context) {
 				client, server := net.Pipe()
-				tracked := &trackedConn{
-					Conn:   client,
-					closed: make(chan struct{}),
-				}
+				tracked := newTrackedConn(client)
 				conn := Successful(dbus.NewConn(tracked))
 				DeferCleanup(conn.Close)
 				DeferCleanup(server.Close)
@@ -227,27 +232,45 @@ var _ = Describe("creating direct systemd connections, the correct way", Ordered
 						return conn, nil
 					},
 				)).Error().To(HaveOccurred())
-				Eventually(tracked.closed).Should(BeClosed())
+				Eventually(tracked.Closed()).Should(BeClosed())
 				Eventually(serverResult).Should(Receive(BeNil()))
 			})
 
+			It("closes the connection when Hello fails", func(ctx context.Context) {
+				client, server := net.Pipe()
+				DeferCleanup(client.Close)
+				DeferCleanup(server.Close)
+
+				peerResult := concur.PassWhenGone(func() helloPeerResult {
+					err := newHelloTestPeer(
+						server,
+						errors.New("Hello rejected"),
+					)
+					return helloPeerResult{err: err}
+				})
+
+				var clientConn *dbus.Conn
+				conn, err := newDbusAuthHelloConnection(
+					ctx,
+					func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
+						var err error
+						clientConn, err = dbus.NewConn(client, opts...)
+						return clientConn, err
+					},
+				)
+
+				Expect(err).Error().To(HaveOccurred())
+				Expect(conn).To(BeNil())
+
+				Expect(clientConn).NotTo(BeNil())
+				Eventually(clientConn.Connected).Should(BeFalse())
+
+				var peer helloPeerResult
+				Eventually(peerResult).Should(Receive(&peer))
+				Expect(peer.err).NotTo(HaveOccurred())
+			})
 		})
 
 	})
 
 })
-
-// trackedConn reports if its wrapped connection has been closed.
-type trackedConn struct {
-	net.Conn
-	closed chan nothing.Nothing
-}
-
-func (c *trackedConn) Close() error {
-	select {
-	case <-c.closed:
-	default:
-		close(c.closed)
-	}
-	return c.Conn.Close()
-}
