@@ -22,6 +22,8 @@ import (
 	"github.com/thediveo/go-asciitree/v2"
 	"github.com/thediveo/go-mntinfo"
 	"github.com/thediveo/nonstd/xslices"
+
+	"github.com/thediveo/cpuslicer/systemdoh/cgroupunits"
 )
 
 type CgroupUnitVistor struct {
@@ -57,7 +59,7 @@ func (v *CgroupUnitVistor) Get(node any) (label string, properties []string, chi
 	label = unit.Name
 	properties = []string{
 		filepath.Join(v.cgroup2rootpath,
-			sdunit.UnitNamePathUnescape(label)),
+			cgroupunits.CgroupPath(sdunit.UnitNamePathUnescape(label))),
 	}
 	children = xslices.Any(unit.Children)
 	return
