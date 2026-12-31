@@ -12,18 +12,18 @@
 // License for the specific language governing permissions and limitations
 // under the License.
 
-package unitcgroups
+package main
 
 import (
-	"strings"
-
-	"github.com/coreos/go-systemd/v22/unit"
-	"github.com/thediveo/nonstd/xslices"
+	"os"
 )
 
-func EscapedJoin(names ...string) string {
-	return strings.Join(
-		xslices.Map(names,
-			func(s string) string { return unit.UnitNameEscape(s) }),
-		"-")
+func main() {
+	// This is cobra boilerplate documentation, except for the missing call to
+	// fmt.Println(err) which in the original boilerplate is just plain wrong:
+	// it renders the error message twice, see also:
+	// https://github.com/spf13/cobra/issues/304
+	if err := newRootCmd().Execute(); err != nil {
+		os.Exit(1)
+	}
 }

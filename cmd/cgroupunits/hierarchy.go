@@ -12,16 +12,32 @@
 // License for the specific language governing permissions and limitations
 // under the License.
 
-package unitcgroups
+package main
 
 import (
-	"testing"
+	"context"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/thediveo/cpuslicer/systemdoh"
+	"github.com/thediveo/cpuslicer/systemdoh/cgroupunits"
 )
 
-func TestSystemdohUnitcgroups(t *testing.T) {
-	RegisterFailHandler(Fail)
-	RunSpecs(t, "cpuslicer/systemdoh/unitcgroups")
+type Unit struct {
+	Name     string
+	Children []*Unit
+}
+
+func discoverHierarchy(ctx context.Context, sdconn *systemdoh.Conn) *Unit {
+	h := cgroupunits.GetHierarchy(ctx, sdconn)
+	if len(h) == 0 {
+		return nil
+	}
+	return unitWithChildren(h, "-.slice")
+}
+
+func unitWithChildren(h cgroupunits.Hierarchy, unitname string) *Unit {
+	u := &Unit{Name: unitname}
+	for _, childname := range h[unitname] {
+		u.Children = append(u.Children, unitWithChildren(h, childname))
+	}
+	return u
 }

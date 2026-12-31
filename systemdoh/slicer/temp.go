@@ -24,7 +24,7 @@ import (
 	"github.com/thediveo/nonstd/xslog"
 
 	"github.com/thediveo/cpuslicer/systemdoh"
-	"github.com/thediveo/cpuslicer/systemdoh/unitcgroups"
+	"github.com/thediveo/cpuslicer/systemdoh/cgroupunits"
 )
 
 const (
@@ -68,7 +68,7 @@ func EnsureTempGroupSlice(ctx context.Context, sdconn *systemdoh.Conn) error {
 }
 
 func CreateTempSlice(ctx context.Context, sdconn *systemdoh.Conn, name string) (unitname string, cleanup func(context.Context), err error) {
-	slicename := unitcgroups.EscapedJoin(
+	slicename := cgroupunits.EscapedJoin(
 		TempGroupSliceName,
 		fmt.Sprintf("%s-%s-%d.slice", TempSlicePrefix, name, os.Getpid()))
 	jobch := make(chan string, 1)

@@ -1,16 +1,18 @@
 /*
-Package unitcgroups provides facilities for working with Linux control groups
-(cgroups) associated with systemd units.
+Package cgroupunits provides facilities for working with systemd slice, scope,
+and service units that have Linux control groups (cgroups) associated with them.
 
 # Note
 
 This package is Linux-specific.
 
-# Systemd units and cgroups
+# Systemd resource-controlling units and cgroups
 
 systemd uses Linux cgroups to organize processes and enforce resource control.
 Service and scope units are associated with cgroups, while slice units establish
-the hierarchical organization of these cgroups.
+the hierarchical organization of these cgroups. The names of service, scope, and
+slice units encode their position in this hierarchy, using a common naming
+scheme that reflects the parent-child relationships between cgroups.
 
 For example, a typical system might have the following hierarchy:
 
@@ -75,12 +77,12 @@ systemd's delegation mechanism.
 
 # Examples
 
-The following examples connect to the system bus to retrieve the hierarchy
-of systemd units. The examples sort the results for readability, as the
-order of units returned by systemd is unspecified.
+The following examples connect to the system bus to retrieve the hierarchy of
+systemd units. The examples sort the results for readability, as the order of
+units returned by systemd is unspecified.
 
-GetHierarchy returns slice units together with their service and scope
-units. For example:
+GetHierarchy returns slice units together with their service and scope units.
+For example:
 
 	ctx := context.Background()
 	conn, err := dbus.NewSystemConnectionContext(ctx)
@@ -110,9 +112,9 @@ A possible result (depending on the running system) is:
 	user.slice: user-1000.slice
 	user-1000.slice: session-1.scope, user@1000.service
 
-GetSlicesHierarchy returns only the slice hierarchy, omitting service and
-scope units. This is useful when only the organizational structure of
-systemd slices matters:
+GetSlicesHierarchy returns only the slice hierarchy, omitting service and scope
+units. This is useful when only the organizational structure of systemd slices
+matters:
 
 	hierarchy := GetSlicesHierarchy(ctx, conn)
 
@@ -133,8 +135,7 @@ A possible result is:
 	-.slice: machine.slice, system.slice, user.slice
 	user.slice: user-1000.slice
 
-Both functions return a snapshot of the hierarchy at the time of the
-query. Units whose relevant Slice property cannot be retrieved are
-omitted.
+Both functions return a snapshot of the hierarchy at the time of the query.
+Units whose relevant Slice property cannot be retrieved are omitted.
 */
-package unitcgroups
+package cgroupunits
