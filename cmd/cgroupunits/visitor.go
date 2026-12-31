@@ -55,7 +55,10 @@ func (v *CgroupUnitVistor) Label(node any) (label string) {
 func (v *CgroupUnitVistor) Get(node any) (label string, properties []string, children []any) {
 	unit := node.(*Unit)
 	label = unit.Name
-	properties = []string{filepath.Join(v.cgroup2rootpath, sdunit.UnitNamePathUnescape(label))}
+	properties = []string{
+		filepath.Join(v.cgroup2rootpath,
+			sdunit.UnitNamePathUnescape(label)),
+	}
 	children = xslices.Any(unit.Children)
 	return
 }

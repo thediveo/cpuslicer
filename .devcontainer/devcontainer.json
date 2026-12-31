@@ -26,7 +26,8 @@
         "ghcr.io/thediveo/devcontainer-features/pinact:0": {}
     },
     "runArgs": [
-        "--pid=host"
+        "--pid=host",
+        "--cgroupns=host"
     ],
     "securityOpt": [
         // while crapparmor doesn't interfere with systemd's private API
@@ -42,6 +43,10 @@
         "GOPATH": "/home/vscode/go",
         "PATH": "/home/vscode/go/bin:/go/bin:/usr/local/go/bin:${localEnv:PATH}",
         "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/run/dbus/system_bus_socket"
+    },
+    "postCreateCommand": {
+        "go-for-root": "echo 'Defaults:vscode secure_path = \"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/go/bin\"' | sudo tee -a /etc/sudoers.d/vscode",
+        "no-first-run-notice": "rm -f /workspaces/.codespaces/shared/first-run-notice.txt"
     },
     "customizations": {
         "vscode": {
