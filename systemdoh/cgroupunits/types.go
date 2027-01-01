@@ -65,7 +65,21 @@ func Interface(unit string) string {
 type Type int
 
 const (
-	SliceType Type = 1 << iota
+	InvalidType Type = 0
+	SliceType   Type = 1 << iota
 	ServiceType
 	ScopeType
 )
+
+// TypeOfSuffix returns the Type of a unit, based on its name suffix.
+func TypeOfSuffix(unit string) Type {
+	switch Interface(unit) {
+	case "Slice":
+		return SliceType
+	case "Service":
+		return ServiceType
+	case "Scope":
+		return ScopeType
+	}
+	return 0
+}

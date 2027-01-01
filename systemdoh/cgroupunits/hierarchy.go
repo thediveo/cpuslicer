@@ -20,11 +20,11 @@ import (
 	"github.com/thediveo/cpuslicer/systemdoh"
 )
 
-// CgroupedUnit describes the named unit's position in the cgroup-related unit
+// Position describes the named unit's position within the cgroup-related unit
 // hierarchy. This is the actual hierarchy, not the one encoded in unit names,
 // as not all parts of the hierarchy use the same or even hierarchy encoding
 // rules at all. This is just another systemd mess.
-type CgroupedUnit struct {
+type Position struct {
 	Name     string   // name of unit (slice, scope, service).
 	Parent   string   // name of parent unit per systemd API, "" for root.
 	Children []string // names of children units per systemd API.
@@ -32,23 +32,13 @@ type CgroupedUnit struct {
 
 // Type returns this unit's UnitType, or zero if neither a slice, scope, nor
 // service unit.
-func (u CgroupedUnit) Type() Type {
-	switch Interface(u.Name) {
-	case "slice":
-		return SliceType
-	case "service":
-		return ServiceType
-	case "scope":
-		return ScopeType
-	}
-	return 0
-}
+func (u Position) Type() Type { return TypeOfSuffix(u.Name) }
 
 // Hierarchy maps slice, scope and service unit names to their hierarchical
 // position in terms of unit name, parent unit, and child units. The keys of
 // this map are solely slice unit names, but never service and scope unit names;
 // these can only appear in the values.
-type Hierarchy map[string][]CgroupedUnit
+type Hierarchy map[string]Position
 
 // GetHierarchy returns the hierarchy of slice units as well as their scope and
 // service units leafs.
@@ -61,6 +51,9 @@ func GetSlicesHierarchy(ctx context.Context, sdconn *systemdoh.Conn) Hierarchy {
 	return getHierarchy(ctx, sdconn, false)
 }
 
+// getHierarchy returns the hierarchy of cgroup-related units by first getting a
+// flat listing of all scopes, slices, and service units, and then
+// reconstructing their hierarchy from the related unit properties.
 func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hierarchy {
 	types := SliceType
 	if leaves {
@@ -75,8 +68,8 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 			if err != nil {
 				continue
 			}
-			slice, _ := sliceProp.Value.Value().(string)
-			if slice == "" {
+			parentslice, _ := sliceProp.Value.Value().(string)
+			if parentslice == "" {
 				// If we could not read the property => skip this unit as we have no
 				// idea where to place it in the hierarchy. If this is the root
 				// slice unit, it has no parent slice and we simply skip it too,
@@ -86,15 +79,17 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 				continue
 			}
 			// since the units are returned "unordered" (whatever "ordered"
-			// would actually mean we better not contemplate) we might end up
-			// seeing a parent scope unit after one of its child scope units, so
-			// we need to conditionally initialize in order to not clobber an
-			// already existing parent scope unit key with its children unit
-			// value.
+			// would actually mean we should better not contemplate any further)
+			// we might end up seeing a parent scope unit after one of its child
+			// scope units, so we need to conditionally initialize in order to
+			// not clobber an already existing parent scope unit key with its
+			// children unit value.
 			if _, ok := h[unit]; !ok {
-				h[unit] = []CgroupedUnit{{Name: unit}}
+				h[unit] = Position{Name: unit}
 			}
-			h[slice] = append(h[slice], CgroupedUnit{Name: unit})
+			node := h[parentslice]
+			node.Children = append(node.Children, unit)
+			h[parentslice] = node
 			continue
 		}
 
@@ -111,7 +106,25 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 			// idea where to place it in the hierarchy.
 			continue
 		}
-		h[slice] = append(h[slice], CgroupedUnit{Name: unit})
+		node := h[slice]
+		node.Children = append(node.Children, unit)
+		h[slice] = node
 	}
+
+	// Fix up the parent unit names now that we've got the full picture.
+	var downTheRabbitHole func(unit, parent string)
+	downTheRabbitHole = func(unit, parent string) {
+		node, ok := h[unit]
+		if !ok {
+			return
+		}
+		node.Parent = parent
+		h[unit] = node
+		for _, child := range node.Children {
+			downTheRabbitHole(child, node.Name)
+		}
+	}
+	downTheRabbitHole("-.sliced", "")
+
 	return h
 }

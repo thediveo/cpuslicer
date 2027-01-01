@@ -52,4 +52,14 @@ var _ = Describe("cgroup-powered unit types", func() {
 		Entry(nil, "foo.slice", "Slice"),
 	)
 
+	DescribeTable("getting the type of units",
+		func(unit string, expectedType Type) {
+			Expect(TypeOfSuffix(unit)).To(Equal(expectedType))
+		},
+		Entry(nil, "foo", InvalidType),
+		Entry(nil, "foo.scope", ScopeType),
+		Entry(nil, "foo.slice", SliceType),
+		Entry(nil, "foo.service", ServiceType),
+	)
+
 })

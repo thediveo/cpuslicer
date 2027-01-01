@@ -28,7 +28,7 @@ import (
 	. "github.com/thediveo/success"
 )
 
-var _ = Describe("cgroup-powered units", Ordered, func() {
+var _ = Describe("cgroup-powered unit hierarchies", Ordered, func() {
 
 	BeforeAll(func() {
 		if os.Getuid() != 0 {
@@ -53,7 +53,8 @@ var _ = Describe("cgroup-powered units", Ordered, func() {
 		h := GetSlicesHierarchy(ctx, sdconn)
 		Expect(h).NotTo(HaveKey(""))
 		Expect(h).NotTo(HaveKey(Or(HaveSuffix(".scope"), HaveSuffix(".service"))))
-		Expect(h).To(HaveKeyWithValue("-.slice", ContainElements("system.slice", "user.slice")))
+		Expect(h).To(HaveKeyWithValue("-.slice", HaveField("Children",
+			ContainElements("system.slice", "user.slice"))))
 	})
 
 	It("determines the hierarchy of slice units and their scopes and services", func(ctx context.Context) {
@@ -62,7 +63,8 @@ var _ = Describe("cgroup-powered units", Ordered, func() {
 
 		h := GetHierarchy(ctx, sdconn)
 		Expect(h).NotTo(HaveKey(""))
-		Expect(h).To(HaveKeyWithValue("-.slice", ContainElements("init.scope", "system.slice", "user.slice")))
+		Expect(h).To(HaveKeyWithValue("-.slice", HaveField("Children",
+			ContainElements("init.scope", "system.slice", "user.slice"))))
 	})
 
 })

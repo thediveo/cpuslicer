@@ -59,4 +59,16 @@ var _ = Describe("cgroup-powered unit iterators", Ordered, func() {
 		))
 	})
 
+	It("properly stops listing cgroup-related units", func(ctx context.Context) {
+		sdconn := Successful(systemdoh.NewDirectConnection(ctx))
+		DeferCleanup(sdconn.Close)
+
+		count := 0
+		for range All(ctx, sdconn) {
+			count++
+			break
+		}
+		Expect(count).To(Equal(1))
+	})
+
 })
