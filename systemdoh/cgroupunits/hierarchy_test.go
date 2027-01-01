@@ -55,7 +55,14 @@ var _ = Describe("cgroup-powered unit hierarchies", Ordered, func() {
 		h := GetSlicesHierarchy(ctx, sdconn)
 		Expect(h).NotTo(HaveKey(""))
 		Expect(h).NotTo(HaveKey(Or(HaveSuffix(".scope"), HaveSuffix(".service"))))
-		Expect(slices.Collect(maps.Values(h))).To(HaveEach(HaveField("Name", Not(BeZero()))))
+		Expect(slices.Collect(maps.Values(h))).To(
+			HaveEach(HaveField("Name", Not(BeZero()))))
+		Expect(slices.Collect(maps.Values(h))).To(
+			HaveEach(Or(
+				HaveField("Name", "-.slice"),
+				HaveField("Parent", Not(BeZero())),
+			)))
+
 		Expect(h).To(HaveKeyWithValue("-.slice", HaveField("Children",
 			ContainElements("system.slice", "user.slice"))))
 

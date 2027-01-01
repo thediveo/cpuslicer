@@ -88,6 +88,7 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 				h[unit] = Position{Name: unit}
 			}
 			node := h[parentslice]
+			node.Name = parentslice
 			node.Children = append(node.Children, unit)
 			h[parentslice] = node
 			continue
@@ -95,24 +96,25 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 
 		// We're dealing with a leaf cgroup-related unit, that is, a service or
 		// scope. These are never added as map keys, only as values of their
-		// scope unit.
+		// parent slice unit.
 		sliceProp, err := sdconn.GetUnitTypePropertyContext(ctx, unit, Interface(unit), "Slice")
 		if err != nil {
 			continue
 		}
-		slice, _ := sliceProp.Value.Value().(string)
-		if slice == "" {
+		parentslice, _ := sliceProp.Value.Value().(string)
+		if parentslice == "" {
 			// If we could not read the property => skip this unit as we have no
 			// idea where to place it in the hierarchy.
 			continue
 		}
-		node := h[slice]
-		node.Name = slice
+		node := h[parentslice]
+		node.Name = parentslice
 		node.Children = append(node.Children, unit)
-		h[slice] = node
+		h[parentslice] = node
 	}
 
-	// Fix up the parent unit names now that we've got the full picture.
+	// Fix up the parent unit names now that we've got the picture of
+	// node->children relationships.
 	var downTheRabbitHole func(unit, parent string)
 	downTheRabbitHole = func(unit, parent string) {
 		node, ok := h[unit]
@@ -125,7 +127,7 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 			downTheRabbitHole(child, node.Name)
 		}
 	}
-	downTheRabbitHole("-.sliced", "")
+	downTheRabbitHole("-.slice", "")
 
 	return h
 }

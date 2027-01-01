@@ -36,7 +36,7 @@ func discoverHierarchy(ctx context.Context, sdconn *systemdoh.Conn) *Unit {
 
 func unitWithChildren(h cgroupunits.Hierarchy, unitname string) *Unit {
 	u := &Unit{Name: unitname}
-	for _, childname := range h[unitname] {
+	for _, childname := range h[unitname].Children {
 		u.Children = append(u.Children, unitWithChildren(h, childname))
 	}
 	return u
