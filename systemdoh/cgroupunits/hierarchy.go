@@ -107,6 +107,7 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 			continue
 		}
 		node := h[slice]
+		node.Name = slice
 		node.Children = append(node.Children, unit)
 		h[slice] = node
 	}

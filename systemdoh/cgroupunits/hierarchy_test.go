@@ -18,6 +18,7 @@ import (
 	"context"
 	"maps"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/thediveo/cpuslicer/systemdoh"
@@ -54,7 +55,7 @@ var _ = Describe("cgroup-powered unit hierarchies", Ordered, func() {
 		h := GetSlicesHierarchy(ctx, sdconn)
 		Expect(h).NotTo(HaveKey(""))
 		Expect(h).NotTo(HaveKey(Or(HaveSuffix(".scope"), HaveSuffix(".service"))))
-		Expect(maps.Values(h)).To(HaveEach(HaveField("Name", Not(BeZero()))))
+		Expect(slices.Collect(maps.Values(h))).To(HaveEach(HaveField("Name", Not(BeZero()))))
 		Expect(h).To(HaveKeyWithValue("-.slice", HaveField("Children",
 			ContainElements("system.slice", "user.slice"))))
 
