@@ -16,14 +16,10 @@ package main
 
 import (
 	"os"
-	"path/filepath"
 
-	sdunit "github.com/coreos/go-systemd/v22/unit"
 	"github.com/thediveo/go-asciitree/v2"
 	"github.com/thediveo/go-mntinfo"
 	"github.com/thediveo/nonstd/xslices"
-
-	"github.com/thediveo/cpuslicer/systemdoh/cgroupunits"
 )
 
 type CgroupUnitVistor struct {
@@ -57,10 +53,10 @@ func (v *CgroupUnitVistor) Label(node any) (label string) {
 func (v *CgroupUnitVistor) Get(node any) (label string, properties []string, children []any) {
 	unit := node.(*Unit)
 	label = unit.Name
-	properties = []string{
-		filepath.Join(v.cgroup2rootpath,
-			cgroupunits.CgroupPath(sdunit.UnitNamePathUnescape(label))),
-	}
-	children = xslices.Any(unit.Children)
+	/* 	properties = []string{
+	   		filepath.Join(v.cgroup2rootpath,
+	   			cgroupunits.CgroupPath(sdunit.UnitNamePathUnescape(label))),
+	   	}
+	*/children = xslices.Any(unit.Children)
 	return
 }

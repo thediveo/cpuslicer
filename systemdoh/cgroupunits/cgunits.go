@@ -16,81 +16,39 @@ package cgroupunits
 
 import (
 	"context"
-	"iter"
-	"strings"
 
 	"github.com/thediveo/cpuslicer/systemdoh"
 )
 
-// IsSlice returns true if the unit name indicates a slice unit.
-func IsSlice(unit string) bool { return strings.HasSuffix(unit, ".slice") }
-
-// IsService returns true if the unit name indicates a (leaf) service unit.
-func IsService(unit string) bool { return strings.HasSuffix(unit, ".service") }
-
-// IsScope returns true if the unit name indicates a (leaf) scope unit.
-func IsScope(unit string) bool { return strings.HasSuffix(unit, ".scope") }
-
-var unitTypes = map[string]string{
-	"scope":   "Scope",
-	"service": "Service",
-	"slice":   "Slice",
+// CgroupedUnit describes the named unit's position in the cgroup-related unit
+// hierarchy. This is the actual hierarchy, not the one encoded in unit names,
+// as not all parts of the hierarchy use the same or even hierarchy encoding
+// rules at all. This is just another systemd mess.
+type CgroupedUnit struct {
+	Name     string   // name of unit (slice, scope, service).
+	Parent   string   // name of parent unit per systemd API, "" for root.
+	Children []string // names of children units per systemd API.
 }
 
-// Type returns the unit type or D-Bus object interface name for the given unit
-// name, based on its suffix.
-func Type(unit string) string {
-	dot := strings.LastIndex(unit, ".")
-	if dot < 0 {
-		return ""
+// Type returns this unit's UnitType, or zero if neither a slice, scope, nor
+// service unit.
+func (u CgroupedUnit) Type() Type {
+	switch Interface(u.Name) {
+	case "slice":
+		return SliceType
+	case "service":
+		return ServiceType
+	case "scope":
+		return ScopeType
 	}
-	return unitTypes[unit[dot+1:]]
+	return 0
 }
 
-// UnitType is a cgroup-related unit type of SliceType, ServiceType, ScopeType.
-type UnitType int
-
-const (
-	SliceType UnitType = 1 << iota
-	ServiceType
-	ScopeType
-)
-
-// All returns an iterator over all names of cgroup-related systemd units of
-// types slice, service, and scope. It silently ignores errors, not yielding any
-// unit names.
-func All(ctx context.Context, sdconn *systemdoh.Conn) iter.Seq[string] {
-	return OfType(ctx, sdconn, SliceType|ServiceType|ScopeType)
-}
-
-// OfType returns an iterator over all names of cgroup-related systemd units of
-// the specified type(s).
-func OfType(ctx context.Context, sdconn *systemdoh.Conn, types UnitType) iter.Seq[string] {
-	patterns := make([]string, 0, 3)
-	if types&SliceType != 0 {
-		patterns = append(patterns, "*.slice")
-	}
-	if types&ServiceType != 0 {
-		patterns = append(patterns, "*.service")
-	}
-	if types&ScopeType != 0 {
-		patterns = append(patterns, "*.scope")
-	}
-	return func(yield func(string) bool) {
-		units, _ := sdconn.ListUnitsByPatternsContext(ctx, nil, patterns)
-		for _, unit := range units {
-			if !yield(unit.Name) {
-				return
-			}
-		}
-	}
-}
-
-// Hierarchy maps slice unit names to the names of their child slice units, as
-// well as services and scope unit names. The keys of this map are solely slice
-// unit names, but never service and scope unit names; these can only appear as
-// values.
-type Hierarchy map[string][]string
+// Hierarchy maps slice, scope and service unit names to their hierarchical
+// position in terms of unit name, parent unit, and child units. The keys of
+// this map are solely slice unit names, but never service and scope unit names;
+// these can only appear in the values.
+type Hierarchy map[string][]CgroupedUnit
 
 // GetHierarchy returns the hierarchy of slice units as well as their scope and
 // service units leafs.
@@ -134,16 +92,16 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 			// already existing parent scope unit key with its children unit
 			// value.
 			if _, ok := h[unit]; !ok {
-				h[unit] = []string{}
+				h[unit] = []CgroupedUnit{{Name: unit}}
 			}
-			h[slice] = append(h[slice], unit)
+			h[slice] = append(h[slice], CgroupedUnit{Name: unit})
 			continue
 		}
 
 		// We're dealing with a leaf cgroup-related unit, that is, a service or
 		// scope. These are never added as map keys, only as values of their
 		// scope unit.
-		sliceProp, err := sdconn.GetUnitTypePropertyContext(ctx, unit, Type(unit), "Slice")
+		sliceProp, err := sdconn.GetUnitTypePropertyContext(ctx, unit, Interface(unit), "Slice")
 		if err != nil {
 			continue
 		}
@@ -153,7 +111,7 @@ func getHierarchy(ctx context.Context, sdconn *systemdoh.Conn, leaves bool) Hier
 			// idea where to place it in the hierarchy.
 			continue
 		}
-		h[slice] = append(h[slice], unit)
+		h[slice] = append(h[slice], CgroupedUnit{Name: unit})
 	}
 	return h
 }

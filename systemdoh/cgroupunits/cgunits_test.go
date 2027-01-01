@@ -17,91 +17,52 @@ package cgroupunits
 import (
 	"context"
 	"os"
-	"slices"
+	"time"
 
 	"github.com/thediveo/cpuslicer/systemdoh"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	. "github.com/onsi/gomega/gleak"
+	. "github.com/thediveo/fdooze"
 	. "github.com/thediveo/success"
 )
 
-var _ = Describe("cgroup-related units", func() {
+var _ = Describe("cgroup-powered units", Ordered, func() {
 
-	Context("types of units", func() {
-
-		DescribeTable("checking units for type",
-			func(checker func(string) bool, unit string, isslice bool) {
-				Expect(checker(unit)).To(Equal(isslice))
-			},
-			Entry(nil, IsSlice, "", false),
-			Entry(nil, IsSlice, "foo.bar.scope", false),
-			Entry(nil, IsSlice, "foo.bar.slice", true),
-
-			Entry(nil, IsService, "", false),
-			Entry(nil, IsService, "foo.bar.scope", false),
-			Entry(nil, IsService, "foo.bar.service", true),
-
-			Entry(nil, IsScope, "", false),
-			Entry(nil, IsScope, "foo.bar.slice", false),
-			Entry(nil, IsScope, "foo.bar.scope", true),
-		)
-
-		DescribeTable("type interfaces of units",
-			func(unit string, expectedType string) {
-				Expect(Type(unit)).To(Equal(expectedType))
-			},
-			Entry(nil, "", ""),
-			Entry(nil, ".", ""),
-			Entry(nil, "foo", ""),
-			Entry(nil, "foo.", ""),
-			Entry(nil, "foo.bar", ""),
-			Entry(nil, "foo.scope", "Scope"),
-			Entry(nil, "foo.service", "Service"),
-			Entry(nil, "foo.slice", "Slice"),
-		)
-
+	BeforeAll(func() {
+		if os.Getuid() != 0 {
+			Skip("needs root")
+		}
 	})
 
-	When("dealing with systemd", Ordered, func() {
-
-		BeforeAll(func() {
-			if os.Getuid() != 0 {
-				Skip("needs root")
-			}
+	BeforeEach(func() {
+		goodgos := Goroutines()
+		goodfds := Filedescriptors()
+		DeferCleanup(func() {
+			Eventually(Goroutines).Within(2 * time.Second).ProbeEvery(100 * time.Millisecond).
+				ShouldNot(HaveLeaked(goodgos))
+			Expect(Filedescriptors()).NotTo(HaveLeakedFds(goodfds))
 		})
+	})
 
-		It("lists all cgroup-related units", func(ctx context.Context) {
-			sdconn := Successful(systemdoh.NewDirectConnection(ctx))
-			DeferCleanup(sdconn.Close)
+	It("determines the hierarchy of slice units", func(ctx context.Context) {
+		sdconn := Successful(systemdoh.NewDirectConnection(ctx))
+		DeferCleanup(sdconn.Close)
 
-			Expect(slices.Collect(All(ctx, sdconn))).To(ContainElements(
-				"-.slice",
-				"system.slice",
-				"init.scope",
-				"systemd-oomd.service",
-			))
-		})
+		h := GetSlicesHierarchy(ctx, sdconn)
+		Expect(h).NotTo(HaveKey(""))
+		Expect(h).NotTo(HaveKey(Or(HaveSuffix(".scope"), HaveSuffix(".service"))))
+		Expect(h).To(HaveKeyWithValue("-.slice", ContainElements("system.slice", "user.slice")))
+	})
 
-		It("determines the hierarchy of slice units", func(ctx context.Context) {
-			sdconn := Successful(systemdoh.NewDirectConnection(ctx))
-			DeferCleanup(sdconn.Close)
+	It("determines the hierarchy of slice units and their scopes and services", func(ctx context.Context) {
+		sdconn := Successful(systemdoh.NewDirectConnection(ctx))
+		DeferCleanup(sdconn.Close)
 
-			h := GetSlicesHierarchy(ctx, sdconn)
-			Expect(h).NotTo(HaveKey(""))
-			Expect(h).NotTo(HaveKey(Or(HaveSuffix(".scope"), HaveSuffix(".service"))))
-			Expect(h).To(HaveKeyWithValue("-.slice", ContainElements("system.slice", "user.slice")))
-		})
-
-		It("determines the hierarchy of slice units and their scopes and services", func(ctx context.Context) {
-			sdconn := Successful(systemdoh.NewDirectConnection(ctx))
-			DeferCleanup(sdconn.Close)
-
-			h := GetHierarchy(ctx, sdconn)
-			Expect(h).NotTo(HaveKey(""))
-			Expect(h).To(HaveKeyWithValue("-.slice", ContainElements("init.scope", "system.slice", "user.slice")))
-		})
-
+		h := GetHierarchy(ctx, sdconn)
+		Expect(h).NotTo(HaveKey(""))
+		Expect(h).To(HaveKeyWithValue("-.slice", ContainElements("init.scope", "system.slice", "user.slice")))
 	})
 
 })
