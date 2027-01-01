@@ -51,7 +51,7 @@
 					"console": "integratedTerminal"
 				},
 				{
-					"name": "Debug Tests as Root",
+					"name": "Go: Debug Tests as Root",
 					"type": "go",
 					"request": "launch",
 					"mode": "test",
@@ -63,7 +63,7 @@
 						"-ginkgo.no-color"
 					],
 				},
-			]
-		}
+			],
+		},
 	},
 }

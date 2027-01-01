@@ -16,6 +16,7 @@ package cgroupunits
 
 import (
 	"context"
+	"maps"
 	"os"
 	"time"
 
@@ -53,8 +54,13 @@ var _ = Describe("cgroup-powered unit hierarchies", Ordered, func() {
 		h := GetSlicesHierarchy(ctx, sdconn)
 		Expect(h).NotTo(HaveKey(""))
 		Expect(h).NotTo(HaveKey(Or(HaveSuffix(".scope"), HaveSuffix(".service"))))
+		Expect(maps.Values(h)).To(HaveEach(HaveField("Name", Not(BeZero()))))
 		Expect(h).To(HaveKeyWithValue("-.slice", HaveField("Children",
 			ContainElements("system.slice", "user.slice"))))
+
+		Expect(h).To(HaveKeyWithValue("-.slice", HaveField("Parent", BeEmpty())))
+		Expect(h).To(HaveKeyWithValue("system.slice", HaveField("Parent", "-.slice")))
+		Expect(h).To(HaveKeyWithValue("user.slice", HaveField("Parent", "-.slice")))
 	})
 
 	It("determines the hierarchy of slice units and their scopes and services", func(ctx context.Context) {
