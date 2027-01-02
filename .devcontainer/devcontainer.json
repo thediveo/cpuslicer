@@ -37,7 +37,8 @@
     ],
     "mounts": [
         "type=bind,source=/run/systemd/private,target=/run/systemd/private",
-        "type=bind,source=/run/dbus/system_bus_socket,target=/run/dbus/system_bus_socket"
+        "type=bind,source=/run/dbus/system_bus_socket,target=/run/dbus/system_bus_socket",
+        "type=bind,source=/run/user,target=/run/user"
     ],
     "remoteEnv": {
         "GOPATH": "/home/vscode/go",

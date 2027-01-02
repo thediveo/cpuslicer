@@ -17,6 +17,7 @@ package systemdoh
 import (
 	"context"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,6 +33,8 @@ type Conn struct {
 	ClientIDs []string
 }
 
+const PrivateAddress = "unix:path=/run/systemd/private"
+
 // NewDirectConnection establishes a private, direct connection with systemd.
 // This can be used for communicating with systemd without a dbus daemon.
 // Callers should call Close() when done with the connection.
@@ -42,7 +45,15 @@ type Conn struct {
 // *phase*. Now, where have we seen similar broken anti-patterns before? Right,
 // podman.
 func NewDirectConnection(ctx context.Context) (*Conn, error) {
-	return newConnection(ctx, newSystemdConnectionContext)
+	return newConnection(ctx, func(ctx context.Context) (*Conn, error) {
+		return newSystemdConnectionContext(ctx, PrivateAddress)
+	})
+}
+
+func NewDirectConnectionAt(ctx context.Context, address string) (*Conn, error) {
+	return newConnection(ctx, func(ctx context.Context) (*Conn, error) {
+		return newSystemdConnectionContext(ctx, address)
+	})
 }
 
 // NewSystemBusConnection establishes a private, direct connection with systemd.
@@ -104,16 +115,30 @@ func newConnection(ctx context.Context, newConn func(ctx context.Context) (*Conn
 	return conn, nil
 }
 
+var reUserbus = regexp.MustCompile(`^unix:path=/run/user/([0-9]+)/bus$`)
+
 // newSystemdConnectionContext establishes authenticated connections directly to
 // systemd's private dbus endpoint using the EXTERNAL authentication mechanism.
 // It returns a connection suitable for systemd API calls, subscriptions, and
 // signal handling.
-func newSystemdConnectionContext(ctx context.Context) (*Conn, error) {
+func newSystemdConnectionContext(ctx context.Context, address string) (*Conn, error) {
 	// Note: NewConnection may invoke the supplied dial function multiple
 	// times: once for API calls and separately for subscriptions/signals.
+
+	uid := os.Getuid()
+	matches := reUserbus.FindStringSubmatch(address)
+	if len(matches) == 2 {
+		println("address", address)
+		userid, err := strconv.ParseUint(matches[1], 10, 32)
+		if err == nil {
+			uid = int(userid)
+		}
+	}
+	println("uid", uid)
+
 	conn, err := sddbus.NewConnection(func() (*dbus.Conn, error) {
-		return newDbusAuthConnection(ctx, func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
-			return dbus.Dial("unix:path=/run/systemd/private", opts...)
+		return newDbusAuthConnection(ctx, uid, func(opts ...dbus.ConnOption) (*dbus.Conn, error) {
+			return dbus.Dial(address, opts...)
 		})
 	})
 	if err != nil {
@@ -136,7 +161,7 @@ func newSystemConnectionContext(ctx context.Context) (*Conn, error) {
 	var ids []string
 	conn, err := sddbus.NewConnection(func() (*dbus.Conn, error) {
 		// newDbusAuthHelloConnection
-		conn, err := newDbusAuthHelloConnection(ctx, dbus.SystemBusPrivate)
+		conn, err := newDbusAuthHelloConnection(ctx, os.Getuid(), dbus.SystemBusPrivate)
 		if err != nil {
 			return nil, err
 		}
@@ -161,8 +186,8 @@ func newSystemConnectionContext(ctx context.Context) (*Conn, error) {
 // method and the process's uid, then additionlly does a Hello (which populates
 // the names of the connection). For talking to systemd's private API endpoint,
 // you must use newDbusAuthConnection (sans the Hello) instead.
-func newDbusAuthHelloConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
-	conn, err := newDbusAuthConnection(ctx, createBus)
+func newDbusAuthHelloConnection(ctx context.Context, uid int, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
+	conn, err := newDbusAuthConnection(ctx, uid, createBus)
 	if err != nil {
 		return nil, err
 	}
@@ -175,12 +200,13 @@ func newDbusAuthHelloConnection(ctx context.Context, createBus func(opts ...dbus
 
 // newDbusAuthConnection dials a bus and authenticates with the "EXTERNAL"
 // method and the process's uid.
-func newDbusAuthConnection(ctx context.Context, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
+func newDbusAuthConnection(ctx context.Context, uid int, createBus func(opts ...dbus.ConnOption) (*dbus.Conn, error)) (*dbus.Conn, error) {
 	conn, err := createBus(dbus.WithContext(ctx))
 	if err != nil {
 		return nil, err
 	}
-	methods := []dbus.Auth{dbus.AuthExternal(strconv.Itoa(os.Getuid()))}
+	println("connect", "uid", uid)
+	methods := []dbus.Auth{dbus.AuthExternal(strconv.Itoa(uid))}
 	err = conn.Auth(methods)
 	if err != nil {
 		_ = conn.Close()

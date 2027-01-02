@@ -15,6 +15,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -50,7 +51,9 @@ func newRootCmd() (rootCmd *cobra.Command) {
 			ctx, stop := signal.NotifyContext(context.Background(),
 				os.Interrupt, unix.SIGTERM)
 			defer stop()
-			sdconn, err := systemdoh.NewDirectConnection(ctx)
+			address, _ := cmd.PersistentFlags().GetString("address")
+			address = cmp.Or(address, string(systemdoh.PrivateAddress))
+			sdconn, err := systemdoh.NewDirectConnectionAt(ctx, address)
 			if err != nil {
 				return err
 			}
@@ -71,6 +74,11 @@ func newRootCmd() (rootCmd *cobra.Command) {
 			return err
 		},
 	}
+
+	rootCmd.PersistentFlags().StringP(
+		"address", "a", "unix:path=/run/systemd/private",
+		"systemd manager API endpoint address")
+
 	clippy.AddFlags(rootCmd)
 	return
 }

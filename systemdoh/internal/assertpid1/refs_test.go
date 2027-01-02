@@ -61,21 +61,18 @@ var _ = Describe("systemd unit client references", Ordered, func() {
 
 		By("creating a transient (empty) slice with a reference")
 		testslicename := "machine-" + unit.UnitNameEscape(fmt.Sprintf("assurance-test-refs%d", os.Getpid())) + ".slice"
-		result := make(chan string, 1)
-		Expect(owner.StartTransientUnitContext(ctx,
+		completionCh := Successful(owner.StartTransientUnitContext(ctx,
 			testslicename,
 			"fail",
 			[]sddbus.Property{
 				sddbus.PropDescription("assurance test slice"),
 				{Name: "AddRef", Value: dbus.MakeVariant(true)},
-			},
-			result)).Error().NotTo(HaveOccurred())
-		Eventually(ctx, result).Should(Receive(Equal("done")))
+			}))
+		Eventually(ctx, completionCh).Should(Receive(Equal("done")))
 		DeferCleanup(func(ctx context.Context) {
 			By("removing the assurance test slice")
-			result := make(chan string, 1)
-			Expect(owner.StopUnitContext(ctx, testslicename, "fail", result)).Error().NotTo(HaveOccurred())
-			Eventually(ctx, result).Should(Receive(Equal("done")))
+			completionCh = Successful(owner.StopUnitContext(ctx, testslicename, "fail"))
+			Eventually(ctx, completionCh).Should(Receive(Equal("done")))
 		})
 
 		By("verifying that one of the client IDs matches the one reference")

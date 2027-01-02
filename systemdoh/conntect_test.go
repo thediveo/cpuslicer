@@ -86,7 +86,7 @@ var _ = Describe("creating direct systemd connections, the correct way", Ordered
 	Context("creating connections directly to systemd private API", func() {
 
 		It("it has no identities on the private systemd API endpoint", func(ctx context.Context) {
-			conn := Successful(newSystemdConnectionContext(ctx))
+			conn := Successful(newSystemdConnectionContext(ctx, PrivateAddress))
 			DeferCleanup(conn.Close)
 			Expect(conn.ClientIDs).To(BeEmpty())
 		})
