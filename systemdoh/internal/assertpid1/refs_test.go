@@ -22,7 +22,6 @@ import (
 
 	sddbus "github.com/coreos/go-systemd/v22/dbus"
 	"github.com/coreos/go-systemd/v22/unit"
-	"github.com/godbus/dbus/v5"
 
 	"github.com/thediveo/cpuslicer/systemdoh"
 
@@ -65,8 +64,8 @@ var _ = Describe("systemd unit client references", Ordered, func() {
 			testslicename,
 			"fail",
 			[]sddbus.Property{
+				systemdoh.PropAddRef(),
 				sddbus.PropDescription("assurance test slice"),
-				{Name: "AddRef", Value: dbus.MakeVariant(true)},
 			}))
 		Eventually(ctx, completionCh).Should(Receive(Equal("done")))
 		DeferCleanup(func(ctx context.Context) {

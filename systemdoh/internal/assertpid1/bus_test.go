@@ -22,7 +22,6 @@ import (
 	"time"
 
 	sddbus "github.com/coreos/go-systemd/v22/dbus"
-	"github.com/godbus/dbus/v5"
 	"github.com/thediveo/testily/concur"
 	"github.com/thediveo/testily/tuples"
 
@@ -71,7 +70,7 @@ var _ = Describe("connecting via bus", Ordered, Serial, func() {
 			testsliceName,
 			"replace",
 			[]sddbus.Property{
-				{Name: "AddRef", Value: dbus.MakeVariant(true)},
+				systemdoh.PropAddRef(),
 				sddbus.PropDescription("github.com/thediveo/cpuslicer/systemdoh/internal/assertpid1/bus_test.go"),
 			})).Error().To(HaveOccurred())
 
@@ -93,7 +92,7 @@ var _ = Describe("connecting via bus", Ordered, Serial, func() {
 			testsliceName,
 			"replace",
 			[]sddbus.Property{
-				{Name: "AddRef", Value: dbus.MakeVariant(true)},
+				systemdoh.PropAddRef(),
 				sddbus.PropDescription("github.com/thediveo/cpuslicer/systemdoh/internal/assertpid1/bus_test.go"),
 			}))
 		Eventually(ctx, completionCh).Should(Receive(Equal("done")))
@@ -124,7 +123,7 @@ var _ = Describe("connecting via bus", Ordered, Serial, func() {
 			testsliceName,
 			"replace",
 			[]sddbus.Property{
-				{Name: "AddRef", Value: dbus.MakeVariant(true)},
+				systemdoh.PropAddRef(),
 				sddbus.PropDescription("github.com/thediveo/cpuslicer/systemdoh/internal/assertpid1/bus_test.go"),
 			}))
 		Eventually(ctx, completionCh).Should(Receive(Equal("done")))
@@ -154,7 +153,7 @@ var _ = Describe("connecting via bus", Ordered, Serial, func() {
 			testsliceName,
 			"replace",
 			[]sddbus.Property{
-				{Name: "AddRef", Value: dbus.MakeVariant(true)},
+				systemdoh.PropAddRef(),
 				sddbus.PropDescription("github.com/thediveo/cpuslicer/systemdoh/internal/assertpid1/bus_test.go"),
 			})).Error().To(HaveOccurred())
 	})
