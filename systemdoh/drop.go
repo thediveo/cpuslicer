@@ -23,9 +23,9 @@ func SetUIDLocked(uid int) error {
 	runtime.LockOSThread()
 	_, _, errno := syscall.RawSyscall(
 		syscall.SYS_SETRESUID,
-		^uintptr(0),   // Keep real UID unchanged
-		uintptr(1000), // New effective UID
-		^uintptr(0),   // Keep saved UID unchanged
+		^uintptr(0),  // Keep real UID unchanged
+		uintptr(uid), // New effective UID
+		^uintptr(0),  // Keep saved UID unchanged
 	)
 	return errno
 }
